@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import get_current_user, managers
 from ..models import Project, Sprint, Task, User
+from ..notifier import send_email
 from ..schemas import SprintCreate, SprintOut, SprintUpdate
 
 router = APIRouter(prefix="/api/projects/{project_id}/sprints", tags=["sprints"])
@@ -103,14 +104,36 @@ def start_sprint(project_id: int, sprint_id: int, db: Session = Depends(get_db),
 
 
 @router.post("/{sprint_id}/complete", response_model=SprintOut)
-def complete_sprint(project_id: int, sprint_id: int, db: Session = Depends(get_db), _: User = Depends(managers)):
+def complete_sprint(
+    project_id: int,
+    sprint_id: int,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
+    _: User = Depends(managers),
+):
+    project = db.get(Project, project_id)
     sprint = db.get(Sprint, sprint_id)
     if sprint is None or sprint.project_id != project_id:
         raise HTTPException(status_code=404, detail="Sprint inexistent")
     sprint.status = "completed"
     db.commit()
     db.refresh(sprint)
-    return sprint_out(db, sprint)
+
+    # Notifică toți utilizatorii despre încheierea sprintului
+    emails = db.scalars(select(User.email)).all()
+    out = sprint_out(db, sprint)
+    background.add_task(
+        send_email,
+        emails,
+        f"[{project.key}] Sprintul „{sprint.name}” a fost încheiat",
+        (
+            f"Sprintul „{sprint.name}” din proiectul {project.name} a fost încheiat.\n\n"
+            f"Taskuri: {out.task_count}\n"
+            f"Puncte finalizate: {out.completed_points}/{out.total_points}\n\n"
+            "Vezi rapoartele (burndown și velocity) în innokan.\n—innokan"
+        ),
+    )
+    return out
 
 
 @router.delete("/{sprint_id}", status_code=204)

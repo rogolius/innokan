@@ -7,6 +7,10 @@ services:
       INNOKAN_SECRET: ${INNOKAN_SECRET:-schimba-acest-secret-in-productie-0123456789}
       DATABASE_URL: sqlite:////data/innokan.db
       UPLOAD_DIR: /data/uploads
+      # Notificări email (webhook): NOTIFY_PROVIDER = none | resend | sendgrid
+      NOTIFY_PROVIDER: ${NOTIFY_PROVIDER:-none}
+      NOTIFY_API_KEY: ${NOTIFY_API_KEY:-}
+      NOTIFY_FROM_EMAIL: ${NOTIFY_FROM_EMAIL:-innokan@innokan.local}
     volumes:
       - innokan-data:/data
     restart: unless-stopped

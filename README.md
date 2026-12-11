@@ -72,6 +72,23 @@ node scripts/version.mjs          # afișează versiunea curentă și următoare
 node scripts/version.mjs --bump   # creează tag-ul de release
 ```
 
+## Notificări email (webhook)
+
+Backend-ul trimite emailuri (prin webhook, nu SMTP) pentru:
+
+- **Task atribuit** — când cuiva i se atribuie un task
+- **Sprint încheiat** — toți utilizatorii primesc rezumatul (puncte finalizate/total)
+
+Configurare (`.env` sau variabile de mediu):
+
+```bash
+NOTIFY_PROVIDER=resend      # sau sendgrid, sau none (implicit)
+NOTIFY_API_KEY=cheia-ta-api
+NOTIFY_FROM_EMAIL=cont@domeniu.ro
+```
+
+Cu `NOTIFY_PROVIDER=none` (implicit) notificările sunt omise și doar logate — aplicația funcționează normal fără ele.
+
 ## Deploy cu Docker Compose
 
 ```bash

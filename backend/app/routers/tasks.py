@@ -2,7 +2,7 @@ import os
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -13,6 +13,7 @@ from ..deps import get_current_user
 from ..models import (
     TASK_STATUSES, Attachment, ChecklistItem, Comment, Label, Project, Task, User,
 )
+from ..notifier import send_email
 from ..schemas import (
     AttachmentOut, ChecklistItemCreate, ChecklistItemOut, ChecklistItemUpdate,
     CommentCreate, CommentOut, TaskCreate, TaskDetailOut, TaskMove, TaskOut, TaskUpdate,
@@ -72,10 +73,11 @@ def list_tasks(project_id: int, db: Session = Depends(get_db), _: User = Depends
 def create_task(
     project_id: int,
     body: TaskCreate,
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    get_project_or_404(project_id, db)
+    project = get_project_or_404(project_id, db)
     if body.status not in TASK_STATUSES:
         raise HTTPException(status_code=422, detail="Status invalid")
     data = body.model_dump()
@@ -93,7 +95,36 @@ def create_task(
     db.add(task)
     db.commit()
     db.refresh(task)
+    _notify_assignment(background, db, project, task, actor_id=current_user.id)
     return task_out(db, task)
+
+
+def _notify_assignment(
+    background: BackgroundTasks,
+    db: Session,
+    project: Project,
+    task: Task,
+    actor_id: int | None,
+) -> None:
+    """Trimite email utilizatorului căruia i s-a atribuit taskul (dacă nu cumva e el)."""
+    if task.assignee_id is None or task.assignee_id == actor_id:
+        return
+    assignee = db.get(User, task.assignee_id)
+    if assignee is None:
+        return
+    background.add_task(
+        send_email,
+        [assignee.email],
+        f"[{project.key}] Ți s-a atribuit taskul „{task.title}”",
+        (
+            f"Salut {assignee.name},\n\n"
+            f"Ți-a fost atribuit taskul „{task.title}” (#{task.id}) în proiectul {project.name}.\n"
+            f"Status: {task.status}\n"
+            + (f"Story points: {task.story_points}\n" if task.story_points else "")
+            + (f"Deadline: {task.due_date}\n" if task.due_date else "")
+            + "\n—innokan"
+        ),
+    )
 
 
 @router.get("/{task_id}", response_model=TaskDetailOut)
@@ -107,13 +138,16 @@ def update_task(
     project_id: int,
     task_id: int,
     body: TaskUpdate,
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
+    project = get_project_or_404(project_id, db)
     task = get_task_or_404(task_id, project_id, db)
     data = body.model_dump(exclude_unset=True)
     label_ids = data.pop("label_ids", None)
     old_status = task.status
+    old_assignee = task.assignee_id
     for k, v in data.items():
         if k == "status" and v not in TASK_STATUSES:
             raise HTTPException(status_code=422, detail="Status invalid")
@@ -126,6 +160,8 @@ def update_task(
         task.completed_at = None
     db.commit()
     db.refresh(task)
+    if "assignee_id" in data and data["assignee_id"] != old_assignee:
+        _notify_assignment(background, db, project, task, actor_id=current_user.id)
     return task_out(db, task)
 
 

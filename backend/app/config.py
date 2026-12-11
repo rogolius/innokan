@@ -9,6 +9,10 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60 * 24
     database_url: str = "sqlite:///./innokan.db"
     upload_dir: str = "uploads"
+    # Notificări email prin webhook (provider: "none" | "resend" | "sendgrid")
+    notify_provider: str = "none"
+    notify_api_key: str = ""
+    notify_from_email: str = "innokan@innokan.local"
 
 
 settings = Settings()

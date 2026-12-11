@@ -27,6 +27,11 @@ def client():
         TEST_DB.unlink()
 
 
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
 @pytest.fixture(scope="session")
 def admin_token(client) -> str:
     res = client.post(
