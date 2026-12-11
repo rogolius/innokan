@@ -118,8 +118,8 @@ class AuditLog(Base):
     details: Mapped[str] = mapped_column(Text)  # JSON cu detalii
 ```
 
-### 5. **Scanare dependențe în CI** (A06)
-Adaugă în `.github/workflows/ci.yml`:
+### 5. **Scanare dependențe în CI** (A06) ✅ IMPLEMENTAT
+Adăugat în `.github/workflows/ci.yml`:
 ```yaml
 - name: Scanare dependențe Python
   run: |
@@ -139,10 +139,56 @@ innokan.example.com {
 }
 ```
 
-### 7. **Webhook secret pentru incoming** (A10)
+### 7. **Webhook secret pentru incoming** (A10) ✅ IMPLEMENTAT
 Am adăugat `WEBHOOK_SECRET` în config — setează-l în `.env`:
 ```bash
 WEBHOOK_SECRET=cheie-secreta-hmac-32-chars-minimum
+```
+
+### 8. **Teste E2E cu Playwright** ✅ IMPLEMENTAT
+Teste automate pentru fluxuri complexe UI:
+- Autentificare și autorizare
+- Creare/ștergere proiecte și taskuri
+- Drag & drop pe board
+- Rapoarte și sprinturi
+- Rulare: `npm run test:e2e`
+
+### 9. **2FA / MFA** (A07) — RECOMANDARE PT. PRODUCȚIE
+Pentru conturi admin, implementează 2FA cu TOTP:
+```python
+import pyotp
+
+# La creare cont admin
+otp_secret = pyotp.random_base32()
+user.otp_secret = otp_secret
+
+# La login
+if user.otp_secret:
+    totp = pyotp.TOTP(user.otp_secret)
+    if not totp.verify(user_provided_code):
+        raise HTTPException(401, "Cod 2FA invalid")
+```
+
+### 10. **Monitorizare cu Sentry** (A09) — RECOMANDARE PT. PRODUCȚIE
+Adaugă Sentry pentru error tracking:
+```python
+import sentry_sdk
+
+sentry_sdk.init(
+    dsn="https://xxx@sentry.io/xxx",
+    traces_sample_rate=1.0,
+)
+```
+
+### 11. **Backup automat DB** — RECOMANDARE PT. PRODUCȚIE
+Creează script de backup periodic:
+```bash
+#!/bin/bash
+# backup.sh — rulează zilnic cron
+DATE=$(date +%Y%m%d_%H%M%S)
+docker compose exec -T backend sqlite3 /data/innokan.db ".backup '/data/backups/innokan_$DATE.db'"
+# Păstrează ultimele 30 de backup-uri
+find /data/backups -name "innokan_*.db" -mtime +30 -delete
 ```
 
 ---
