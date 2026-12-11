@@ -14,6 +14,7 @@ from ..models import (
     TASK_STATUSES, Attachment, ChecklistItem, Comment, Label, Project, Task, User,
 )
 from ..notifier import send_email
+from ..services.task_service import check_wip_limit, record_task_event
 from ..schemas import (
     AttachmentOut, ChecklistItemCreate, ChecklistItemOut, ChecklistItemUpdate,
     CommentCreate, CommentOut, TaskCreate, TaskDetailOut, TaskMove, TaskOut, TaskUpdate,
@@ -80,6 +81,7 @@ def create_task(
     project = get_project_or_404(project_id, db)
     if body.status not in TASK_STATUSES:
         raise HTTPException(status_code=422, detail="Status invalid")
+    check_wip_limit(db, project, body.status)
     data = body.model_dump()
     label_ids = data.pop("label_ids", [])
     max_pos = db.scalar(
@@ -93,6 +95,14 @@ def create_task(
     if data["status"] == "done":
         task.completed_at = datetime.utcnow()
     db.add(task)
+    db.flush()
+    record_task_event(
+        db, task, "created", user_id=current_user.id, new_status=task.status
+    )
+    if task.sprint_id is not None:
+        record_task_event(
+            db, task, "sprint_changed", user_id=current_user.id, new_sprint_id=task.sprint_id
+        )
     db.commit()
     db.refresh(task)
     _notify_assignment(background, db, project, task, actor_id=current_user.id)
@@ -148,9 +158,15 @@ def update_task(
     label_ids = data.pop("label_ids", None)
     old_status = task.status
     old_assignee = task.assignee_id
+    old_sprint = task.sprint_id
+
+    new_status = data.get("status", old_status)
+    if new_status not in TASK_STATUSES:
+        raise HTTPException(status_code=422, detail="Status invalid")
+    if new_status != old_status:
+        check_wip_limit(db, project, new_status, exclude_task_id=task.id)
+
     for k, v in data.items():
-        if k == "status" and v not in TASK_STATUSES:
-            raise HTTPException(status_code=422, detail="Status invalid")
         setattr(task, k, v)
     if label_ids is not None:
         task.labels = db.scalars(select(Label).where(Label.id.in_(label_ids))).all()
@@ -158,6 +174,22 @@ def update_task(
         task.completed_at = datetime.utcnow()
     elif task.status != "done":
         task.completed_at = None
+
+    if task.status != old_status:
+        record_task_event(
+            db, task, "status_changed",
+            user_id=current_user.id, old_status=old_status, new_status=task.status,
+        )
+    if task.sprint_id != old_sprint:
+        record_task_event(
+            db, task, "sprint_changed",
+            user_id=current_user.id, old_sprint_id=old_sprint, new_sprint_id=task.sprint_id,
+        )
+    if task.assignee_id != old_assignee:
+        record_task_event(
+            db, task, "assigned", user_id=current_user.id
+        )
+
     db.commit()
     db.refresh(task)
     if "assignee_id" in data and data["assignee_id"] != old_assignee:
@@ -171,12 +203,15 @@ def move_task(
     task_id: int,
     body: TaskMove,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
+    project = get_project_or_404(project_id, db)
     task = get_task_or_404(task_id, project_id, db)
     if body.status not in TASK_STATUSES:
         raise HTTPException(status_code=422, detail="Status invalid")
     old_status = task.status
+    old_sprint = task.sprint_id
+    check_wip_limit(db, project, body.status, exclude_task_id=task.id)
     task.status = body.status
     task.position = body.position
     if body.sprint_id is not None:
@@ -185,6 +220,16 @@ def move_task(
         task.completed_at = datetime.utcnow()
     elif task.status != "done":
         task.completed_at = None
+    if task.status != old_status:
+        record_task_event(
+            db, task, "status_changed",
+            user_id=current_user.id, old_status=old_status, new_status=task.status,
+        )
+    if task.sprint_id != old_sprint:
+        record_task_event(
+            db, task, "sprint_changed",
+            user_id=current_user.id, old_sprint_id=old_sprint, new_sprint_id=task.sprint_id,
+        )
     db.commit()
     db.refresh(task)
     return task_out(db, task)

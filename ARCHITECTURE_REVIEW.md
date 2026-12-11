@@ -150,13 +150,16 @@ Generează în CI/pre-commit; tipurile devin mereu corecte.
 
 | Etapa | Schimbare | Efort | Câștig |
 |-------|-----------|-------|--------|
-| 1 | WIP limits enforce pe server + `task_events` + burndown din events | M | Corectitudine date |
-| 2 | Alembic + prima migrare + `upgrade head` în Dockerfile | M | Deployuri sigure |
-| 3 | Service layer (sprint/task/report) + serializers partajați | M | Testabilitate, mentenabilitate |
+| 1 | ~~WIP limits enforce pe server + `task_events` + burndown din events~~ ✅ **FĂCUT (v0.10.0)** | M | Corectitudine date |
+| 2 | ~~Alembic + prima migrare + `upgrade head` în Dockerfile~~ ✅ **FĂCUT (v0.10.0)** | M | Deployuri sigure |
+| 3 | Service layer complet (sprint/task/report) + serializers partajați | M | Testabilitate, mentenabilitate |
 | 4 | `POST /tasks/reorder` batch + `selectinload`/agregate anti-N+1 | S+M | Viteză board |
 | 5 | TanStack Query (BoardPage întâi) + split TaskDialog | M | Cod frontend mai curat |
 | 6 | openapi-typescript + `data-testid` + refactor E2E + seed în CI | S | E2E care chiar rulează |
 | 7 | ruff/mypy + pre-commit + error boundary + code splitting | S | Igienă |
-| 8 | utcnow→timezone-aware, audit commit, webhook anti-replay, pagination | S | Robusteză |
+| 8 | ~~utcnow→timezone-aware~~, audit commit, webhook anti-replay, pagination | S | Robusteză |
 
-**Recomandarea mea:** etapele 1-2 sunt cele mai urgente (corectitudine + deploy), restul pot merge gradual.
+**Note implementare v0.10.0:**
+- `app/services/task_service.py` = începutul service layer-ului (WIP + evenimente); restul regulilor se mută gradual acolo (etape 3)
+- `task_events` = append-only; burndown-ul folosește primul eveniment `done` per task, cu fallback pe `completed_at` pentru date legacy; migrarea are backfill
+- Migrările Alembic rulează la pornire (`run_migrations()` în lifespan) — dev, teste și Docker folosesc același mecanism

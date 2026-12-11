@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import get_current_user
-from ..models import Project, Sprint, Task, User
+from ..models import Project, Sprint, Task, TaskEvent, User
 
 router = APIRouter(prefix="/api/projects/{project_id}/reports", tags=["reports"])
 
@@ -16,6 +16,42 @@ def get_project_or_404(project_id: int, db: Session) -> Project:
     if project is None:
         raise HTTPException(status_code=404, detail="Proiect inexistent")
     return project
+
+
+def _done_dates(db: Session, sprint: Sprint, tasks: list[Task]) -> dict[date, int]:
+    """Puncte finalizate pe zi, din istoricul append-only de evenimente.
+
+    Folosește PRIMUL eveniment "status_changed -> done" per task (nu se mai
+    rescrie când un task iese și revine în done). Pentru taskuri vechi fără
+    evenimente (date dinainte de migrare) cade înapoi pe `completed_at`.
+    """
+    done_events = db.scalars(
+        select(TaskEvent)
+        .where(
+            TaskEvent.project_id == sprint.project_id,
+            TaskEvent.event_type == "status_changed",
+            TaskEvent.new_status == "done",
+        )
+        .order_by(TaskEvent.timestamp)
+    ).all()
+
+    first_done_event: dict[int, TaskEvent] = {}
+    for ev in done_events:
+        if ev.task_id not in first_done_event:
+            first_done_event[ev.task_id] = ev
+
+    points_by_date: dict[date, int] = {}
+    for t in tasks:
+        event = first_done_event.get(t.id)
+        if event is not None:
+            d = event.timestamp.date()
+        elif t.completed_at is not None:
+            d = t.completed_at.date()  # fallback pentru date legacy
+        else:
+            continue
+        if sprint.start_date <= d <= sprint.end_date:
+            points_by_date[d] = points_by_date.get(d, 0) + (t.story_points or 0)
+    return points_by_date
 
 
 @router.get("/burndown")
@@ -36,12 +72,7 @@ def burndown(project_id: int, sprint_id: int, db: Session = Depends(get_db), _: 
     days = (end - sprint.start_date).days
     ideal_step = total_points / days if days > 0 else total_points
 
-    done_tasks = [t for t in tasks if t.status == "done" and t.completed_at]
-    points_by_date: dict[date, int] = {}
-    for t in done_tasks:
-        d = t.completed_at.date()
-        if sprint.start_date <= d <= sprint.end_date:
-            points_by_date[d] = points_by_date.get(d, 0) + (t.story_points or 0)
+    points_by_date = _done_dates(db, sprint, tasks)
 
     data = []
     cumulative = 0

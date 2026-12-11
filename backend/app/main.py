@@ -1,19 +1,29 @@
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, Request
+from alembic import command
+from alembic.config import Config
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .database import Base, SessionLocal, engine
+from .database import SessionLocal, engine
 from .models import User
 from .security import hash_password
 from .routers import auth, users, projects, sprints, epics, labels, tasks, reports, notifications, webhooks
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+
+def run_migrations() -> None:
+    """Rulează migrările Alembic până la head (echivalent cu `alembic upgrade head`)."""
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    command.upgrade(config, "head")
 
 
 def seed(db: Session) -> None:
@@ -40,7 +50,7 @@ def seed(db: Session) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    run_migrations()
     os.makedirs(settings.upload_dir, exist_ok=True)
     db = SessionLocal()
     try:

@@ -192,3 +192,35 @@ class AuditLog(Base):
     details: Mapped[str] = mapped_column(Text, default="{}")  # JSON cu detalii suplimentare
 
     user = relationship("User")
+
+
+class TaskEvent(Base):
+    """Istoric append-only al evenimentelor pe taskuri.
+
+    Sursa de adevăr pentru rapoarte (burndown): spre deosebire de
+    `Task.completed_at`, care se rescrie la retrimiterea unui task din nou
+    în "done", evenimentele nu se modifică niciodată.
+    """
+    __tablename__ = "task_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("tasks.id", ondelete="CASCADE"), index=True
+    )
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    event_type: Mapped[str] = mapped_column(String(32), index=True)
+    # ex: "created", "status_changed", "sprint_changed", "assigned"
+    old_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    new_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    old_sprint_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    new_sprint_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    timestamp: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, index=True
+    )
+
+    task = relationship("Task")

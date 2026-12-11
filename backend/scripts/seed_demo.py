@@ -3,24 +3,25 @@
 Rulează din directorul backend/:
     .venv/bin/python scripts/seed_demo.py
 """
-import random
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sqlalchemy import select  # noqa: E402
 
-from app.database import Base, SessionLocal, engine  # noqa: E402
+from app.database import SessionLocal  # noqa: E402
+from app.main import run_migrations  # noqa: E402
 from app.models import Epic, Label, Project, Sprint, Task, User  # noqa: E402
 from app.security import hash_password  # noqa: E402
 
+random = __import__("random")
 random.seed(42)
 
 
 def main() -> None:
-    Base.metadata.create_all(bind=engine)
+    run_migrations()
     db = SessionLocal()
 
     if db.scalar(select(Project).where(Project.key == "DEMO")):
@@ -28,17 +29,18 @@ def main() -> None:
         return
 
     # Asigură-te că utilizatorii demo există
+    demo = {
+        "admin@innokan.ro": ("Administrator", "admin", "#ef4444", "Admin123!"),
+        "sm@innokan.ro": ("Scrum Master", "scrum_master", "#22c55e", "Sm12345!"),
+        "dev@innokan.ro": ("Developer", "developer", "#3b82f6", "Dev12345!"),
+    }
     users = {}
-    for email, name, role, color in [
-        ("admin@innokan.ro", "Administrator", "admin", "#ef4444"),
-        ("sm@innokan.ro", "Scrum Master", "scrum_master", "#22c55e"),
-        ("dev@innokan.ro", "Developer", "developer", "#3b82f6"),
-    ]:
+    for email, (name, role, color, password) in demo.items():
         user = db.scalar(select(User).where(User.email == email))
         if user is None:
             user = User(
                 email=email, name=name, role=role, avatar_color=color,
-                password_hash=hash_password({"admin": "Admin123!", "sm": "Sm12345!", "dev": "Dev12345!"}[email.split("@")[0][:3]]),
+                password_hash=hash_password(password),
             )
             db.add(user)
             db.flush()
@@ -89,8 +91,6 @@ def main() -> None:
     db.flush()
 
     def mk(i, title, status, points, sprint, epic, assignee, labels, done_days_ago=None):
-        from datetime import datetime
-
         completed_at = None
         if status == "done":
             ago = done_days_ago if done_days_ago is not None else random.randint(1, 10)
@@ -133,6 +133,42 @@ def main() -> None:
         mk(20, "Documentație API OpenAPI", "review", 2, sprint3, epic_api, admin, [lbl_tech]),
     ]
     db.add_all(tasks)
+    db.flush()
+
+    # Istoric de evenimente pentru taskurile deja finalizate (calc burndown)
+    from app.models import TaskEvent
+
+    for t in tasks:
+        db.add(
+            TaskEvent(
+                task_id=t.id,
+                project_id=project.id,
+                event_type="created",
+                new_status=t.status,
+                timestamp=t.created_at or datetime.utcnow(),
+            )
+        )
+        if t.status == "done" and t.completed_at:
+            db.add(
+                TaskEvent(
+                    task_id=t.id,
+                    project_id=project.id,
+                    event_type="status_changed",
+                    old_status="todo",
+                    new_status="done",
+                    timestamp=t.completed_at,
+                )
+            )
+        if t.sprint_id:
+            db.add(
+                TaskEvent(
+                    task_id=t.id,
+                    project_id=project.id,
+                    event_type="sprint_changed",
+                    new_sprint_id=t.sprint_id,
+                    timestamp=t.created_at or datetime.utcnow(),
+                )
+            )
     db.commit()
     print("Seed demo creat: proiect DEMO cu 3 sprinturi (2 încheiate, 1 activ), 3 epice, 3 etichete, 21 taskuri.")
 
