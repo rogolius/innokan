@@ -175,3 +175,20 @@ class Attachment(Base):
     uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     task = relationship("Task", back_populates="attachments")
+
+
+class AuditLog(Base):
+    """Log de audit pentru acțiuni sensibile (cine, ce, când)."""
+    __tablename__ = "audit_logs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    action: Mapped[str] = mapped_column(String(100), index=True)  # ex: "create_project"
+    resource_type: Mapped[str] = mapped_column(String(50))  # ex: "project", "task"
+    resource_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    timestamp: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+    details: Mapped[str] = mapped_column(Text, default="{}")  # JSON cu detalii suplimentare
+
+    user = relationship("User")

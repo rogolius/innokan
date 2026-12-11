@@ -2,9 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..audit import log_action
 from ..database import get_db
 from ..deps import get_current_user, require_roles
 from ..models import ROLES, User
+from ..password_utils import validate_password_strength
 from ..schemas import UserCreate, UserOut, UserUpdate
 from ..security import hash_password
 
@@ -26,6 +28,12 @@ def create_user(
         raise HTTPException(status_code=422, detail="Rol invalid")
     if db.scalar(select(User).where(User.email == body.email.lower())):
         raise HTTPException(status_code=409, detail="Emailul există deja")
+    
+    # Validare complexitate parolă
+    is_valid, msg = validate_password_strength(body.password)
+    if not is_valid:
+        raise HTTPException(status_code=422, detail=msg)
+    
     user = User(
         email=body.email.lower(),
         name=body.name,
@@ -35,6 +43,16 @@ def create_user(
     db.add(user)
     db.commit()
     db.refresh(user)
+    
+    log_action(
+        db,
+        user_id=admin.id,
+        action="create_user",
+        resource_type="user",
+        resource_id=user.id,
+        details={"email": user.email, "role": user.role},
+    )
+    
     return user
 
 
@@ -55,6 +73,10 @@ def update_user(
     if body.name is not None:
         user.name = body.name
     if body.password:
+        # Validare complexitate parolă
+        is_valid, msg = validate_password_strength(body.password)
+        if not is_valid:
+            raise HTTPException(status_code=422, detail=msg)
         user.password_hash = hash_password(body.password)
     db.commit()
     db.refresh(user)
@@ -72,5 +94,15 @@ def delete_user(
         raise HTTPException(status_code=404, detail="Utilizator inexistent")
     if user.id == admin.id:
         raise HTTPException(status_code=400, detail="Nu îți poți șterge propriul cont")
+    
+    log_action(
+        db,
+        user_id=admin.id,
+        action="delete_user",
+        resource_type="user",
+        resource_id=user.id,
+        details={"email": user.email},
+    )
+    
     db.delete(user)
     db.commit()

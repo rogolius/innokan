@@ -77,3 +77,23 @@ async def send_email(to: list[str], subject: str, text: str) -> bool:
     except Exception:
         log.exception("Eroare la trimiterea emailului: %s", subject)
         return False
+
+
+async def send_test_email(to: list[str]) -> tuple[bool, str]:
+    """Trimite un email de test; returnează (success, mesaj)."""
+    if not to:
+        return False, "Nu există destinatari"
+    
+    subject = "Test innokan — notificări email"
+    text = (
+        "Salut,\n\n"
+        "Acesta este un email de test de la innokan.\n"
+        "Dacă îl primești, configurarea webhook-ului funcționează corect.\n\n"
+        "—innokan"
+    )
+    
+    ok = await send_email(to, subject, text)
+    if ok:
+        return True, f"Email trimis către {', '.join(to)}"
+    else:
+        return False, "Trimiterea a eșuat (verifică log-urile backend-ului)"

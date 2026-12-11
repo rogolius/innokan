@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     notify_provider: str = "none"
     notify_api_key: str = ""
     notify_from_email: str = "innokan@innokan.local"
+    # Secret pentru webhook-uri incoming (HMAC)
+    webhook_secret: str = ""
+    # Rate limiting
+    rate_limit_enabled: bool = True
 
 
 settings = Settings()

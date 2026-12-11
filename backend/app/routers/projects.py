@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..audit import log_action
 from ..database import get_db
 from ..deps import get_current_user, managers, require_roles
 from ..models import Project, Sprint, Task, User
@@ -37,7 +38,7 @@ def list_projects(db: Session = Depends(get_db), _: User = Depends(get_current_u
 def create_project(
     body: ProjectCreate,
     db: Session = Depends(get_db),
-    _: User = Depends(managers),
+    current_user: User = Depends(managers),
 ):
     if db.scalar(select(Project).where(Project.key == body.key.upper())):
         raise HTTPException(status_code=409, detail="Cheia proiectului există deja")
@@ -45,6 +46,14 @@ def create_project(
     db.add(project)
     db.commit()
     db.refresh(project)
+    log_action(
+        db,
+        user_id=current_user.id,
+        action="create_project",
+        resource_type="project",
+        resource_id=project.id,
+        details={"name": project.name, "key": project.key},
+    )
     return project_out(db, project)
 
 
@@ -80,10 +89,21 @@ def update_project(
 def delete_project(
     project_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles("admin")),
+    current_user: User = Depends(require_roles("admin")),
 ):
     project = db.get(Project, project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="Proiect inexistent")
+    
+    # Loghează înainte de ștergere
+    log_action(
+        db,
+        user_id=current_user.id,
+        action="delete_project",
+        resource_type="project",
+        resource_id=project.id,
+        details={"name": project.name, "key": project.key},
+    )
+    
     db.delete(project)
     db.commit()

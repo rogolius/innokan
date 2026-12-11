@@ -1,8 +1,11 @@
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,7 +13,7 @@ from .config import settings
 from .database import Base, SessionLocal, engine
 from .models import User
 from .security import hash_password
-from .routers import auth, users, projects, sprints, epics, labels, tasks, reports
+from .routers import auth, users, projects, sprints, epics, labels, tasks, reports, notifications, webhooks
 
 
 def seed(db: Session) -> None:
@@ -49,6 +52,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
+# Rate limiting exception handler
+from .routers.auth import limiter
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -65,6 +73,8 @@ app.include_router(epics.router)
 app.include_router(labels.router)
 app.include_router(tasks.router)
 app.include_router(reports.router)
+app.include_router(notifications.router)
+app.include_router(webhooks.router)
 
 
 @app.get("/api/health")

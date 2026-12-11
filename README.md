@@ -89,6 +89,44 @@ NOTIFY_FROM_EMAIL=cont@domeniu.ro
 
 Cu `NOTIFY_PROVIDER=none` (implicit) notificările sunt omise și doar logate — aplicația funcționează normal fără ele.
 
+## Securitate
+
+Aplicația este protejată împotriva celor mai comune vulnerabilități OWASP Top 10:
+
+### Măsuri implementate
+
+- **Autentificare**: JWT cu expiration (24h), bcrypt pentru parole
+- **Rate limiting**: 5 încercări de login pe minut per IP (configurabil prin `RATE_LIMIT_ENABLED`)
+- **Validare parolă**: complexitate minimă verificată cu `zxcvbn` (scor ≥ 2/4)
+- **Control acces**: roluri (admin/scrum_master/developer) cu permisiuni granulare
+- **Audit log**: acțiunile sensibile (creare/ștergere proiecte, utilizatori) sunt logate
+- **Webhook security**: validare HMAC pentru webhook-uri incoming (configurabil prin `WEBHOOK_SECRET`)
+- **Security headers**: X-Frame-Options, X-Content-Type-Options, CSP, Referrer-Policy (în nginx)
+- **SQL injection protection**: SQLAlchemy ORM + Pydantic validation
+- **CORS strict**: doar localhost:5173 în development
+
+### Configurare securitate (`.env`)
+
+```bash
+# Secret JWT (OBLIGATORIU în producție, min 32 caractere)
+INNOKAN_SECRET=cheie-secreta-foarte-lunga-32-chars-min
+
+# Rate limiting (implicit: true)
+RATE_LIMIT_ENABLED=true
+
+# Webhook incoming HMAC (opțional)
+WEBHOOK_SECRET=cheie-hmac-32-chars-min
+```
+
+### Recomandări pentru producție
+
+1. **HTTPS obligatoriu** (folosește Caddy/nginx cu Let's Encrypt)
+2. **Monitorizare** (Sentry pentru error tracking)
+3. **Backup regulat** al bazei de date și atașamentelor
+4. **Review dependențe** (rulează `safety check` și `npm audit` regulat)
+
+Vezi `SECURITY.md` pentru analiza completă OWASP Top 10.
+
 ## Deploy cu Docker Compose
 
 ```bash

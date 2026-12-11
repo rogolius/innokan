@@ -11,6 +11,10 @@ services:
       NOTIFY_PROVIDER: ${NOTIFY_PROVIDER:-none}
       NOTIFY_API_KEY: ${NOTIFY_API_KEY:-}
       NOTIFY_FROM_EMAIL: ${NOTIFY_FROM_EMAIL:-innokan@innokan.local}
+      # Webhook incoming (HMAC) — opțional
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      # Rate limiting (implicit activat)
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
     volumes:
       - innokan-data:/data
     restart: unless-stopped

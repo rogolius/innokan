@@ -4,7 +4,7 @@ from .conftest import auth
 def test_create_user_as_admin(client, admin_token):
     res = client.post(
         "/api/users",
-        json={"email": "nou@innokan.ro", "name": "Utilizator Nou", "password": "parola123", "role": "developer"},
+        json={"email": "nou@innokan.ro", "name": "Utilizator Nou", "password": "ParolaNoua123!", "role": "developer"},
         headers=auth(admin_token),
     )
     assert res.status_code == 201
@@ -35,7 +35,7 @@ def test_duplicate_email(client, admin_token):
 def test_change_role_and_login(client, admin_token, sm_token):
     created = client.post(
         "/api/users",
-        json={"email": "promovat@innokan.ro", "name": "Promovat", "password": "parola123", "role": "developer"},
+        json={"email": "promovat@innokan.ro", "name": "Promovat", "password": "ParolaSlaba123!", "role": "developer"},
         headers=auth(admin_token),
     ).json()
     res = client.put(
@@ -45,7 +45,7 @@ def test_change_role_and_login(client, admin_token, sm_token):
     assert res.json()["role"] == "scrum_master"
 
     login = client.post(
-        "/api/auth/login", json={"email": "promovat@innokan.ro", "password": "parola123"}
+        "/api/auth/login", json={"email": "promovat@innokan.ro", "password": "ParolaSlaba123!"}
     )
     assert login.status_code == 200
     assert login.json()["user"]["role"] == "scrum_master"
@@ -60,7 +60,7 @@ def test_cannot_delete_self(client, admin_token):
 def test_delete_user(client, admin_token):
     created = client.post(
         "/api/users",
-        json={"email": "de-sters@innokan.ro", "name": "De șters", "password": "parola123"},
+        json={"email": "de-sters@innokan.ro", "name": "De șters", "password": "ParolaSlaba123!"},
         headers=auth(admin_token),
     ).json()
     res = client.delete(f"/api/users/{created['id']}", headers=auth(admin_token))

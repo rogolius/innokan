@@ -11,6 +11,7 @@ if TEST_DB.exists():
     TEST_DB.unlink()
 os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB}"
 os.environ["INNOKAN_SECRET"] = "cheie-de-test-doar-de-test-0123456789"
+os.environ["RATE_LIMIT_ENABLED"] = "false"  # dezactivează pentru teste
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
