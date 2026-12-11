@@ -18,7 +18,7 @@ const run = (cmd) => execSync(cmd, { encoding: "utf8" }).trim();
 
 function lastTag() {
   try {
-    return run("git describe --tags --abbrev=0 --match 'v[0-9]*'").trim();
+    return run("git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null").trim();
   } catch {
     return null;
   }
@@ -27,7 +27,7 @@ function lastTag() {
 function commitsSince(tag) {
   const range = tag ? `${tag}..HEAD` : "HEAD";
   try {
-    return run(`git log ${range} --pretty=format:%s%n%b---`).split("---").filter((s) => s.trim());
+    return run(`git log ${range} --pretty=format:%s%n%b--- 2>/dev/null`).split("---").filter((s) => s.trim());
   } catch {
     return [];
   }
@@ -35,7 +35,7 @@ function commitsSince(tag) {
 
 function parseVersion(tag) {
   const m = tag && tag.match(/^v?(\d+)\.(\d+)\.(\d+)$/);
-  return m ? { major: +m[1], minor: +m[2], patch: +m[3] } : { major: 0, minor: 1, patch: 0 };
+  return m ? { major: +m[1], minor: +m[2], patch: +m[3] } : { major: 0, minor: 0, patch: 0 };
 }
 
 function bumpType(commits) {
