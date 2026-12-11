@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/types";
 import { initials } from "@/lib/utils";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -65,7 +66,8 @@ export function AppLayout() {
               </NavLink>
             )}
           </nav>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <ThemeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="gap-2 px-2">
@@ -98,8 +100,7 @@ export function AppLayout() {
             </DropdownMenu>
           </div>
         </div>
-      </header>
-      <main className="mx-auto w-full max-w-7xl flex-1 p-4">
+      </header>      <main className="mx-auto w-full max-w-7xl flex-1 p-4">
         <Outlet />
       </main>
     </div>
