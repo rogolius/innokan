@@ -261,14 +261,16 @@ class TaskOut(BaseModel):
     epic_name: Optional[str] = None
     epic_color: Optional[str] = None
     sprint_name: Optional[str] = None
+    comments_count: int = 0
+    attachments_count: int = 0
+    checklist_done: int = 0
+    checklist_total: int = 0
 
 
 class TaskDetailOut(TaskOut):
     comments: list[CommentOut] = []
     checklist: list[ChecklistItemOut] = []
     attachments: list[AttachmentOut] = []
-    checklist_done: int = 0
-    checklist_total: int = 0
 
 
 ProjectOut.model_rebuild()

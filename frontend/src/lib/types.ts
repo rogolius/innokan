@@ -100,6 +100,10 @@ export interface Task {
   epic_name: string | null;
   epic_color: string | null;
   sprint_name: string | null;
+  comments_count: number;
+  attachments_count: number;
+  checklist_done: number;
+  checklist_total: number;
 }
 
 export interface TaskDetail extends Task {

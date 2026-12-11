@@ -42,13 +42,19 @@ def task_out(db: Session, task: Task, detail: bool = False) -> TaskOut:
         out.epic_color = task.epic.color
     if task.sprint:
         out.sprint_name = task.sprint.name
+    out.comments_count = len(task.comments)
+    out.attachments_count = len(task.attachments)
+    out.checklist_total = len(task.checklist)
+    out.checklist_done = sum(1 for c in task.checklist if c.done)
     if detail:
         d = TaskDetailOut.model_validate(task)
         d.epic_name = out.epic_name
         d.epic_color = out.epic_color
         d.sprint_name = out.sprint_name
-        d.checklist_done = sum(1 for c in task.checklist if c.done)
-        d.checklist_total = len(task.checklist)
+        d.comments_count = out.comments_count
+        d.attachments_count = out.attachments_count
+        d.checklist_done = out.checklist_done
+        d.checklist_total = out.checklist_total
         return d
     return out
 
