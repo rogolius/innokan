@@ -1,0 +1,24 @@
+services:
+  backend:
+    build: ./backend
+    container_name: innokan-backend
+    environment:
+      # Schimbă secretul în producție!
+      INNOKAN_SECRET: ${INNOKAN_SECRET:-schimba-acest-secret-in-productie-0123456789}
+      DATABASE_URL: sqlite:////data/innokan.db
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - innokan-data:/data
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: innokan-frontend
+    ports:
+      - "${INNOKAN_PORT:-8080}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  innokan-data:

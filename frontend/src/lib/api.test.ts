@@ -39,7 +39,7 @@ describe("api.get", () => {
 
   it("parsează JSON-ul răspunsului", async () => {
     mockFetch(200, [{ id: 1, name: "P" }]);
-    const data = await api.get<{ id: number }[]>("/projects");
+    const data = await api.get<{ id: number; name: string }[]>("/projects");
     expect(data[0].name).toBe("P");
   });
 });

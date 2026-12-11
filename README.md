@@ -72,6 +72,17 @@ node scripts/version.mjs          # afișează versiunea curentă și următoare
 node scripts/version.mjs --bump   # creează tag-ul de release
 ```
 
+## Deploy cu Docker Compose
+
+```bash
+docker compose up -d --build
+```
+
+- Interfața: `http://localhost:8080` (portul poate fi schimbat cu `INNOKAN_PORT=9090 docker compose up -d`)
+- API-ul: proxy prin nginx la `/api` → serviciul `backend` intern
+- Datele (SQLite + atașamente) persistă în volumul `innokan-data`
+- **Setează un secret în producție**: `INNOKAN_SECRET=... docker compose up -d`
+
 ## Structură
 
 ```
