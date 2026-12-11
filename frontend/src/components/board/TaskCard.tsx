@@ -28,6 +28,7 @@ export function TaskCard({ task, onClick, overlay }: TaskCardProps) {
     <div
       ref={setNodeRef}
       style={style}
+      data-testid="task-card"
       {...attributes}
       {...listeners}
       onClick={onClick}

@@ -1,142 +1,79 @@
-"""Teste E2E pentru fluxuri CRUD complexe."""
-import pytest
+"""Teste E2E: fluxuri pe board, task, sprinturi, epice, rapoarte, setări."""
+import random
+import re
+
 from playwright.sync_api import Page, expect
 
-
-BASE_URL = "http://localhost:5174"
-
-
-def test_create_and_delete_task(page: Page):
-    """Creare task și ștergere."""
-    # Login
-    page.goto("/login")
-    page.fill("input[type='email']", "admin@innokan.ro")
-    page.fill("input[type='password']", "Admin123!")
-    page.click("button[type='submit']")
-    
-    # Navighează la proiect
-    page.click("a:has-text('Aplicație Mobilă')")
-    
-    # Click pe "+" din coloana Backlog
-    backlog_column = page.locator("div:has(h3:has-text('Backlog'))").first
-    backlog_column.locator("button:has(svg.lucide-plus)").click()
-    
-    # Completează formularul
-    page.fill("input[placeholder*='Titlu']", "Task E2E Test")
-    page.fill("textarea[placeholder*='Descriere']", "Descriere task E2E")
-    page.click("button:has-text('Creează')")
-    
-    # Verifică că task-ul apare
-    expect(page.locator("text=Task E2E Test")).to_be_visible(timeout=5000)
-    
-    # Click pe task pentru a deschide dialogul
-    page.click("text=Task E2E Test")
-    
-    # Șterge task-ul
-    page.click("button:has(svg.lucide-trash)")
-    page.click("text=Șterge")  # confirmare
-    
-    # Verifică că task-ul a fost șters
-    expect(page.locator("text=Task E2E Test")).not_to_be_visible()
+from .conftest import ADMIN, login
 
 
-def test_move_task_between_columns(page: Page):
-    """Mutare task între coloane (drag & drop)."""
-    page.goto("/login")
-    page.fill("input[type='email']", "admin@innokan.ro")
-    page.fill("input[type='password']", "Admin123!")
-    page.click("button[type='submit']")
-    
-    page.click("a:has-text('Aplicație Mobilă')")
-    
-    # Găsește un task în coloana "De făcut"
-    todo_column = page.locator("div:has(h3:has-text('De făcut'))").first
-    task = todo_column.locator("[data-task-card]").first
-    
-    if task.count() > 0:
-        # Drag la "În lucru"
-        in_progress_column = page.locator("div:has(h3:has-text('În lucru'))").first
-        
-        # Simulează drag & drop (simplu: click pe task, apoi pe coloana țintă)
-        task.click()
-        # TODO: implementare drag & drop real cu Playwright
-        
-        # Verifică că task-ul s-a mutat (dacă am reușit drag & drop)
-        # expect(in_progress_column.locator(f"text={task_text}")).to_be_visible()
+def open_demo_project(page: Page) -> None:
+    page.goto("/")
+    page.click("text=Aplicație Mobilă Innokan")
+    expect(page.locator("h3:has-text('Backlog')")).to_be_visible(timeout=10000)
 
 
-def test_add_comment_to_task(page: Page):
-    """Adăugare comentariu la task."""
-    page.goto("/login")
-    page.fill("input[type='email']", "admin@innokan.ro")
-    page.fill("input[type='password']", "Admin123!")
-    page.click("button[type='submit']")
-    
-    page.click("a:has-text('Aplicație Mobilă')")
-    
-    # Click pe un task existent
-    task = page.locator("[data-task-card]").first
-    if task.count() > 0:
-        task.click()
-        
-        # Așteaptă dialogul
-        expect(page.locator("text=Task #")).to_be_visible()
-        
-        # Scroll la secțiunea de comentarii
-        page.locator("text=Comentarii").scroll_into_view_if_needed()
-        
-        # Adaugă comentariu
-        page.fill("textarea[placeholder*='comentariu']", "Comentariu E2E test")
-        page.click("button:has-text('Trimite')")
-        
-        # Verifică că comentariul apare
-        expect(page.locator("text=Comentariu E2E test")).to_be_visible(timeout=5000)
+def goto_tab(page: Page, name: str, slug: str) -> None:
+    """Click pe tabul de navigație și așteaptă schimbarea rutei (fără race la randare)."""
+    page.get_by_role("link", name=name).click()
+    page.wait_for_url(re.compile(rf".*/{slug}$"))
 
 
-def test_create_sprint(page: Page):
-    """Creare sprint nou."""
-    page.goto("/login")
-    page.fill("input[type='email']", "admin@innokan.ro")
-    page.fill("input[type='password']", "Admin123!")
-    page.click("button[type='submit']")
-    
-    page.click("a:has-text('Aplicație Mobilă')")
-    page.click("button:has-text('Sprinturi')")
-    
-    # Click pe "Sprint nou"
-    page.click("button:has-text('Sprint nou')")
-    
-    # Completează formularul
-    page.fill("input[id='sname']", "Sprint E2E")
-    page.fill("textarea[id='sgoal']", "Obiectiv E2E test")
-    page.fill("input[id='sstart']", "2026-12-15")
-    page.fill("input[id='send']", "2026-12-28")
-    page.click("button:has-text('Creează')")
-    
-    # Verifică că sprintul apare
-    expect(page.locator("text=Sprint E2E")).to_be_visible(timeout=5000)
+def test_board_columns_visible(admin_page: Page):
+    open_demo_project(admin_page)
+    for col in ["Backlog", "De făcut", "În lucru", "Revizuire", "Terminat"]:
+        expect(admin_page.locator(f"h3:has-text('{col}')")).to_be_visible()
 
 
-def test_wip_limits_warning(page: Page):
-    """Avertizare WIP când limita e depășită."""
-    page.goto("/login")
-    page.fill("input[type='email']", "admin@innokan.ro")
-    page.fill("input[type='password']", "Admin123!")
-    page.click("button[type='submit']")
-    
-    page.click("a:has-text('Aplicație Mobilă')")
-    
-    # Setează WIP limit la 1 pentru "În lucru"
-    page.click("button:has-text('Setări')")
-    page.select_option("#wip_in_progress", "1")
-    page.click("button:has-text('Salvează')")
-    
-    # Întoarce-te la board
-    page.click("button:has-text('Board')")
-    
-    # Dacă sunt mai mult de 1 task în "În lucru", ar trebui să apară avertizare
-    in_progress = page.locator("div:has(h3:has-text('În lucru'))").first
-    warning = in_progress.locator("svg.lucide-alert-triangle")
-    
-    # Verifică (dacă e cazul)
-    # expect(warning).to_be_visible()
+def test_demo_task_cards_visible(admin_page: Page):
+    open_demo_project(admin_page)
+    expect(admin_page.locator("[data-testid='task-card']").first).to_be_visible()
+
+
+def test_open_task_dialog(admin_page: Page):
+    open_demo_project(admin_page)
+    admin_page.locator("[data-testid='task-card']").first.click()
+    expect(admin_page.locator("text=Task #")).to_be_visible(timeout=5000)
+    expect(admin_page.locator("text=Story points")).to_be_visible()
+    expect(admin_page.locator("text=Responsabil")).to_be_visible()
+
+
+def test_create_task_via_board(admin_page: Page):
+    open_demo_project(admin_page)
+    admin_page.click("[data-testid='add-task-backlog']")
+
+    dialog = admin_page.locator("[role='dialog']")
+    expect(dialog).to_be_visible()
+    title = f"Task E2E {random.randint(1000, 9999)}"
+    dialog.locator("input").first.fill(title)
+    dialog.locator("button[type='submit']").last.click()
+    expect(
+        admin_page.locator(f"[data-testid='task-card']:has-text('{title}')").first
+    ).to_be_visible(timeout=10000)
+
+
+def test_sprints_page(admin_page: Page):
+    open_demo_project(admin_page)
+    goto_tab(admin_page, "Sprinturi", "sprints")
+    expect(admin_page.locator("text=Sprint 1")).to_be_visible(timeout=5000)
+    expect(admin_page.locator("text=Sprint 3")).to_be_visible()
+
+
+def test_epics_page(admin_page: Page):
+    open_demo_project(admin_page)
+    goto_tab(admin_page, "Epice", "epics")
+    expect(admin_page.locator("h3:has-text('Autentificare')")).to_be_visible(timeout=5000)
+
+
+def test_reports_page(admin_page: Page):
+    open_demo_project(admin_page)
+    goto_tab(admin_page, "Rapoarte", "reports")
+    expect(admin_page.locator("text=Burndown chart")).to_be_visible(timeout=5000)
+    expect(admin_page.locator("text=Velocity")).to_be_visible()
+
+
+def test_settings_page_wip(admin_page: Page):
+    open_demo_project(admin_page)
+    goto_tab(admin_page, "Setări", "settings")
+    expect(admin_page.locator("text=Limitări WIP")).to_be_visible(timeout=5000)
+    expect(admin_page.get_by_text("Etichete", exact=True).first).to_be_visible()

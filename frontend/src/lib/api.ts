@@ -28,7 +28,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   const res = await fetch(`/api${path}`, { ...options, headers });
-  if (res.status === 401) {
+  const isAuthEndpoint = path.startsWith("/auth/");
+  if (res.status === 401 && !isAuthEndpoint) {
     setToken(null);
     window.dispatchEvent(new Event("innokan-logout"));
     throw new ApiError(401, "Sesiune expirată");

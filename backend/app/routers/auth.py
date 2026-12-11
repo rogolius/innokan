@@ -19,7 +19,7 @@ limiter = Limiter(key_func=get_remote_address, enabled=settings.rate_limit_enabl
 
 
 @router.post("/login", response_model=Token)
-@limiter.limit("5/minute")
+@limiter.limit("10/minute")
 def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     if user is None or not verify_password(body.password, user.password_hash):
@@ -29,7 +29,7 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
 
 
 @router.post("/token", response_model=Token)
-@limiter.limit("5/minute")
+@limiter.limit("10/minute")
 def login_form(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == form.username.lower()))
     if user is None or not verify_password(form.password, user.password_hash):

@@ -70,7 +70,7 @@ export function AppLayout() {
             <ThemeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="gap-2 px-2">
+                <Button variant="ghost" className="gap-2 px-2" data-testid="user-menu">
                   <Avatar className="h-7 w-7">
                     <AvatarFallback
                       className="text-xs text-white"

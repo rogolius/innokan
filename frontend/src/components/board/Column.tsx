@@ -44,7 +44,13 @@ export function Column({ status, title, tasks, wipLimit, onAddTask, onTaskClick 
               </span>
             )}
           </div>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onAddTask(status)}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            data-testid={`add-task-${status}`}
+            onClick={() => onAddTask(status)}
+          >
             <Plus className="h-4 w-4" />
           </Button>
         </div>
